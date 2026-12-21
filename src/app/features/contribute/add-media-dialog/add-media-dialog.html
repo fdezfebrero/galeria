@@ -34,10 +34,17 @@
       <div class="done" role="status">
         <p class="done__text">
           @if (attachedTo(); as ficha) {
-            Se añadió a la ficha «{{ ficha }}» y aparece al principio de la galería.
+            Se
+            {{ addedCount() === 1 ? 'añadió' : 'añadieron' }}
+            {{ addedCount() }}
+            {{ addedCount() === 1 ? 'medio' : 'medios' }}
+            a la ficha «{{ ficha }}».
           } @else {
-            Ya aparece al principio de la galería. Puedes añadir otra si quieres.
+            Se creó la ficha «{{ title() }}» con
+            {{ addedCount() }}
+            {{ addedCount() === 1 ? 'medio' : 'medios' }}.
           }
+          Ya aparece al principio de la galería.
         </p>
         <div class="actions">
           <button class="btn btn--ghost" type="button" (click)="addAnother()">
@@ -48,70 +55,159 @@
       </div>
     } @else {
       <form class="form" novalidate (submit)="submit($event)">
-        <label class="field">
-          <span class="field__label">Enlace o código embed <em>*</em></span>
+        <div class="field field--combo">
+          <span class="field__label">Título <em>*</em></span>
           <input
             class="input"
             type="text"
-            inputmode="url"
+            maxlength="120"
             autocomplete="off"
-            spellcheck="false"
-            placeholder="https://… o código <iframe> / <video>"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="title-suggestions"
+            [attr.aria-expanded]="suggestionsOpen()"
+            [attr.aria-activedescendant]="
+              activeSuggestion() >= 0 ? 'title-suggestion-' + activeSuggestion() : null
+            "
+            placeholder="Escribe para buscar una ficha existente o crear una nueva"
             autofocus
-            [value]="url()"
-            [attr.aria-invalid]="urlError() ? 'true' : null"
-            aria-describedby="url-hint"
-            (input)="onInput('url', $event)"
-            (blur)="urlTouched.set(true)"
+            [value]="title()"
+            [attr.aria-invalid]="titleError() ? 'true' : null"
+            (input)="onTitleInput($event)"
+            (focus)="onTitleFocus()"
+            (blur)="onTitleBlur()"
+            (keydown)="onTitleKeydown($event)"
           />
-          @if (urlError()) {
-            <span class="field__error" id="url-hint">{{ urlError() }}</span>
-          } @else if (effectiveMedia(); as media) {
-            <span class="field__hint" id="url-hint">
-              Detectado: {{ media.providerLabel }} ({{
-                media.kind === 'video' ? 'vídeo' : media.kind === 'embed' ? 'iframe' : 'foto'
-              }})
-            </span>
-          } @else {
-            <span class="field__hint" id="url-hint">
-              Enlace a imagen o vídeo, YouTube / Vimeo, o código <code>&lt;iframe&gt;</code> /
-              <code>&lt;video&gt;</code>.
-            </span>
+          @if (suggestionsOpen()) {
+            <ul class="suggestions" id="title-suggestions" role="listbox">
+              @for (ficha of suggestions(); track ficha.id; let i = $index) {
+                <li role="none">
+                  <button
+                    class="suggestion"
+                    type="button"
+                    role="option"
+                    [id]="'title-suggestion-' + i"
+                    [class.is-active]="i === activeSuggestion()"
+                    [attr.aria-selected]="i === activeSuggestion()"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="chooseSuggestion(ficha)"
+                  >
+                    <span class="suggestion__title">{{ ficha.title }}</span>
+                    <span class="suggestion__count">
+                      {{ ficha.media.length }}
+                      {{ ficha.media.length === 1 ? 'medio' : 'medios' }}
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
           }
-        </label>
+          @if (titleError()) {
+            <span class="field__error">{{ titleError() }}</span>
+          } @else if (existingFicha(); as ficha) {
+            <span class="field__hint">
+              @if (activeRows().length > 1) {
+                Se añadirán
+                {{ activeRows().length }}
+                medios a la ficha existente
+              } @else {
+                Se añadirá a la ficha existente
+              }
+              «{{ ficha.title }}» ({{ ficha.media.length }}
+              {{ ficha.media.length === 1 ? 'medio' : 'medios' }}).
+            </span>
+          } @else if (title().trim().length >= 2) {
+            <span class="field__hint">Se creará una ficha nueva con este título.</span>
+          }
+        </div>
 
-        <div class="row">
-          <label class="field">
-            <span class="field__label">Tipo</span>
-            <select class="input" [value]="kindChoice()" (change)="onKindChange($event)">
-              <option value="auto">Automático</option>
-              <option value="photo">Foto</option>
-              <option value="video">Vídeo</option>
-              <option value="embed">Iframe</option>
-            </select>
-          </label>
+        <div class="links">
+          @for (row of linkRows(); track row.link.id; let i = $index) {
+            <div class="link-row">
+              <div class="field link-row__url">
+                <span class="field__label">
+                  Enlace o código embed
+                  @if (i === 0) {
+                    <em>*</em>
+                  }
+                </span>
+                <input
+                  class="input"
+                  type="text"
+                  inputmode="url"
+                  autocomplete="off"
+                  spellcheck="false"
+                  [placeholder]="
+                    i === 0
+                      ? 'https://… o código <iframe> / <video>'
+                      : 'Otro enlace para la misma ficha'
+                  "
+                  [value]="row.link.url"
+                  [attr.aria-invalid]="row.error ? 'true' : null"
+                  (input)="onLinkUrl(row.link.id, $event)"
+                />
+                @if (row.error) {
+                  <span class="field__error">{{ row.error }}</span>
+                } @else if (row.parsed; as media) {
+                  <span class="field__hint">
+                    Detectado: {{ media.providerLabel }} ({{
+                      media.kind === 'video' ? 'vídeo' : media.kind === 'embed' ? 'iframe' : 'foto'
+                    }})
+                  </span>
+                }
+              </div>
 
-          <label class="field">
-            <span class="field__label">Título <em>*</em></span>
-            <input
-              class="input"
-              type="text"
-              maxlength="120"
-              autocomplete="off"
-              placeholder="¿Qué se ve en la imagen?"
-              [value]="title()"
-              [attr.aria-invalid]="titleError() ? 'true' : null"
-              (input)="onInput('title', $event)"
-            />
-            @if (titleError()) {
-              <span class="field__error">{{ titleError() }}</span>
-            } @else if (existingFicha(); as ficha) {
-              <span class="field__hint">
-                Se añadirá a la ficha existente «{{ ficha.title }}» ({{ ficha.media.length }}
-                {{ ficha.media.length === 1 ? 'medio' : 'medios' }}).
-              </span>
-            }
-          </label>
+              <label class="field link-row__kind">
+                <span class="field__label">Tipo</span>
+                <select
+                  class="input"
+                  [value]="row.link.kind"
+                  (change)="onLinkKind(row.link.id, $event)"
+                >
+                  <option value="auto">Auto</option>
+                  <option value="photo">Foto</option>
+                  <option value="video">Vídeo</option>
+                  <option value="embed">Iframe</option>
+                </select>
+              </label>
+
+              <button
+                class="row-remove"
+                type="button"
+                aria-label="Quitar enlace"
+                [disabled]="links().length === 1 && row.link.url === ''"
+                (click)="removeLink(row.link.id)"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  aria-hidden="true"
+                >
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+          }
+
+          <button
+            class="add-link"
+            type="button"
+            [disabled]="links().length >= maxLinks"
+            (click)="addLink()"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              aria-hidden="true"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>Añadir otro enlace</span>
+          </button>
         </div>
 
         <div class="row">
@@ -151,7 +247,7 @@
             class="input input--area"
             rows="3"
             maxlength="500"
-            placeholder="Cuenta algo sobre la imagen (opcional)"
+            placeholder="Cuenta algo sobre la ficha (opcional)"
             [value]="description()"
             (input)="onInput('description', $event)"
           ></textarea>
