@@ -10,12 +10,18 @@ color: "#7d8ea0"
 fecha: "2026-12-21T11:24:39.071Z"
 etiquetas: []
 enlaces:
+  - tipo: "embed"
+    url: "<iframe src=\"https://player.example.com/embed/abc\"></iframe>"
+    titulo: "prueba md"
+    poster: ""
+    fuente: ""
   - tipo: "photo"
     url: "https://example.com/foto.jpg"
     titulo: "Prueba MD"
     poster: ""
     fuente: ""
 ---
+
 
 # Prueba MD
 
@@ -47,6 +53,14 @@ Biografía pendiente de completar.
 ### Fotos
 
 - [Prueba MD](https://example.com/foto.jpg)
+
+### Iframes / embeds
+
+- **prueba md** — embed HTML:
+
+```html
+<iframe src="https://player.example.com/embed/abc"></iframe>
+```
 
 ## Fuentes
 
