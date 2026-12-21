@@ -78,7 +78,7 @@ export class GalleryPage {
     return photos.filter((photo) => {
       const kind = photo.kind === 'video' ? 'video vídeo' : 'foto fotografía';
       const haystack = normalizeText(
-        `${photo.title} ${photo.author} ${photo.location} ${photo.category} ${photo.description} ${kind}`,
+        `${photo.title} ${photo.author} ${photo.location} ${photo.category} ${photo.description} ${photo.tags.join(' ')} ${kind}`,
       );
       return terms.every((term) => haystack.includes(term));
     });

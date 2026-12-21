@@ -133,6 +133,13 @@
               @if (item.description) {
                 <p class="caption__desc">{{ item.description }}</p>
               }
+              @if (item.tags.length > 0) {
+                <p class="caption__tags">
+                  @for (tag of item.tags; track tag) {
+                    <span class="caption__tag">#{{ tag }}</span>
+                  }
+                </p>
+              }
             </div>
             <div class="caption__meta">
               @if (m.kind === 'video') {

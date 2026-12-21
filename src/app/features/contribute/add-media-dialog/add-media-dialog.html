@@ -240,6 +240,25 @@
 
         <label class="field">
           <span class="field__label">
+            Etiquetas
+            <span class="field__count">{{ tagCountLabel() }}</span>
+          </span>
+          <input
+            class="input"
+            type="text"
+            maxlength="300"
+            autocomplete="off"
+            placeholder="Ej.: modelo, España, 2020 (separadas por comas)"
+            [value]="tags()"
+            (input)="onTagsInput($event)"
+          />
+          <span class="field__hint">
+            Sepáralas con comas. Se guardan en la ficha para buscar y filtrar.
+          </span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">
             Descripción
             <span class="field__count">{{ description().length }}/500</span>
           </span>

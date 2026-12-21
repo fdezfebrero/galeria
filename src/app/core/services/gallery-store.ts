@@ -73,6 +73,7 @@ export function buildCommunityPhotos(items: StoredItem[]): Photo[] {
     const media = group.map(buildMedia);
     const primary = media[0];
     const color = COMMUNITY_TINTS[(key.charCodeAt(0) || 0) % COMMUNITY_TINTS.length];
+    const tags = [...new Set(group.flatMap((item) => item.tags ?? []))];
     photos.push({
       id: `ficha-${encodeURIComponent(key)}`,
       kind: primary.kind,
@@ -80,6 +81,7 @@ export function buildCommunityPhotos(items: StoredItem[]): Photo[] {
       description: firstFilled(group, 'description') || 'Enlace compartido por la comunidad.',
       author: firstFilled(group, 'author') || 'Comunidad',
       location: firstFilled(group, 'location') || 'Sin ubicación',
+      tags,
       date: newest.createdAt,
       camera: 'Enlace externo',
       category: 'Comunidad',

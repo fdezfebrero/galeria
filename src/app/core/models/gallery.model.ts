@@ -8,6 +8,7 @@ export interface StoredItem {
   description: string;
   author: string;
   location: string;
+  tags?: string[];
   createdAt: string;
 }
 
@@ -19,6 +20,7 @@ export interface ItemSubmission {
   description?: string;
   author?: string;
   location?: string;
+  tags?: string[];
 }
 
 export interface SubmissionsResponse {

@@ -25,6 +25,31 @@ interface LinkRow {
 }
 
 const MAX_LINKS = 20;
+const MAX_TAGS = 12;
+
+export function parseTagsInput(value: string): string[] {
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const entry of value.split(',')) {
+    const tag = entry
+      .trim()
+      .replace(/^#+/, '')
+      .replace(/\|/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 24);
+    if (!tag) continue;
+    const key = tag
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tags.push(tag);
+    if (tags.length >= MAX_TAGS) break;
+  }
+  return tags;
+}
 
 @Component({
   selector: 'app-add-media-dialog',
@@ -50,6 +75,7 @@ export class AddMediaDialog {
   protected readonly author = signal('');
   protected readonly location = signal('');
   protected readonly description = signal('');
+  protected readonly tags = signal('');
 
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -83,6 +109,9 @@ export class AddMediaDialog {
   protected readonly invalidRows = computed(() =>
     this.activeRows().filter((row) => row.parsed === null),
   );
+
+  protected readonly parsedTags = computed(() => parseTagsInput(this.tags()));
+  protected readonly tagCountLabel = computed(() => `${this.parsedTags().length} / ${MAX_TAGS}`);
 
   protected readonly titleError = computed(() =>
     this.title().trim().length > 0 && this.title().trim().length < 2
@@ -183,6 +212,11 @@ export class AddMediaDialog {
     else this.description.set(value);
   }
 
+  protected onTagsInput(event: Event): void {
+    this.tags.set((event.target as HTMLInputElement).value);
+    this.error.set(null);
+  }
+
   protected onLinkUrl(id: number, event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.error.set(null);
@@ -263,6 +297,7 @@ export class AddMediaDialog {
           description: this.description().trim(),
           author: this.author().trim(),
           location: this.location().trim(),
+          tags: this.parsedTags(),
         });
       }
       this.success.set('added');
@@ -293,6 +328,7 @@ export class AddMediaDialog {
     this.author.set('');
     this.location.set('');
     this.description.set('');
+    this.tags.set('');
     this.error.set(null);
     this.success.set(null);
     this.attachedTo.set(null);

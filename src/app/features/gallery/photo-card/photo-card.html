@@ -70,6 +70,14 @@
 
     <span class="info__desc">{{ photo().description }}</span>
 
+    @if (photo().tags.length > 0) {
+      <span class="info__tags">
+        @for (tag of photo().tags; track tag) {
+          <span class="info__tag">#{{ tag }}</span>
+        }
+      </span>
+    }
+
     <span class="info__meta">
       <span class="meta__row">
         <span class="meta__k">Lugar</span>

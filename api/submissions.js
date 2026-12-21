@@ -42,6 +42,31 @@ function cleanText(value, max) {
   return value.replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+function cleanTags(value) {
+  const raw = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+  const seen = new Set();
+  const tags = [];
+  for (const entry of raw) {
+    const tag = cleanText(
+      String(entry == null ? '' : entry)
+        .trim()
+        .replace(/^#+/, '')
+        .replace(/\|/g, ''),
+      24,
+    );
+    if (!tag) continue;
+    const key = tag
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tags.push(tag);
+    if (tags.length >= 12) break;
+  }
+  return tags;
+}
+
 function yaml(value) {
   if (Array.isArray(value)) {
     if (value.length === 0) return '[]';
@@ -185,7 +210,7 @@ function linksSection(enlaces) {
   return chunks.join('\n').trimEnd();
 }
 
-function renderFicha({ nombre, descripcion, autor, lugar, slug, fecha, enlaces }) {
+function renderFicha({ nombre, descripcion, autor, lugar, etiquetas, slug, fecha, enlaces }) {
   const frontmatter = [
     '---',
     `id: ${yaml(slug)}`,
@@ -197,7 +222,7 @@ function renderFicha({ nombre, descripcion, autor, lugar, slug, fecha, enlaces }
     `lugar: ${yaml(lugar)}`,
     'color: "#7d8ea0"',
     `fecha: ${yaml(fecha)}`,
-    'etiquetas: []',
+    `etiquetas: ${yaml(etiquetas)}`,
     serializeEnlaces(enlaces),
     '---',
   ].join('\n');
@@ -221,7 +246,7 @@ function renderFicha({ nombre, descripcion, autor, lugar, slug, fecha, enlaces }
 | Agencia / representante | |
 | Altura | |
 | Medidas | |
-| Etiquetas | |
+| Etiquetas | ${etiquetas.join(', ')} |
 
 ## Biografía
 
@@ -260,7 +285,10 @@ function replaceSection(body, heading, content) {
     .concat('\n');
 }
 
-function updateFicha(md, { nombre, descripcion, autor, lugar, enlaces, newEnlace, tone }) {
+function updateFicha(
+  md,
+  { nombre, descripcion, autor, lugar, etiquetas, enlaces, newEnlace, tone },
+) {
   const parsed = parseFichaFile(md);
   if (!parsed) return null;
   const merged = [newEnlace, ...parsed.enlaces.filter((enlace) => enlace.url !== newEnlace.url)];
@@ -279,7 +307,18 @@ function updateFicha(md, { nombre, descripcion, autor, lugar, enlaces, newEnlace
     }
   }
 
-  const body = replaceSection(parsed.body, '## Enlaces', linksSection(merged));
+  const tagsLine = new RegExp('^etiquetas\\s*:\\s*(.*)$', 'm');
+  const tagsBlock = `etiquetas: ${yaml(etiquetas)}`;
+  if (tagsLine.test(frontmatter)) {
+    frontmatter = frontmatter.replace(tagsLine, () => tagsBlock);
+  } else {
+    frontmatter = frontmatter.replace(/^enlaces\s*:/m, (line) => `${tagsBlock}\n${line}`);
+  }
+
+  let body = replaceSection(parsed.body, '## Enlaces', linksSection(merged));
+  const tagCells = etiquetas.join(', ');
+  body = body.replace(/^\| Etiquetas \|.*\|$/m, () => `| Etiquetas | ${tagCells} |`);
+
   return `---\n${frontmatter}\n---\n\n${body}`.trimEnd().concat('\n');
 }
 
@@ -327,6 +366,7 @@ function validate(body) {
       description: cleanText(body.description, 500),
       author: cleanText(body.author, 80),
       location: cleanText(body.location, 120),
+      tags: cleanTags(body.tags != null ? body.tags : body.etiquetas),
     },
   };
 }
@@ -339,6 +379,7 @@ function flattenFicha(slug, ficha) {
     description: cleanText(fields.descripcion, 500),
     author: cleanText(fields.autor, 80),
     location: cleanText(fields.lugar, 120),
+    tags: cleanTags(fields.etiquetas),
     createdAt:
       typeof fields.fecha === 'string' && fields.fecha ? fields.fecha : new Date().toISOString(),
   };
@@ -353,6 +394,7 @@ function flattenFicha(slug, ficha) {
       description: base.description,
       author: base.author,
       location: base.location,
+      tags: base.tags,
       createdAt: base.createdAt,
     }));
 }
@@ -474,6 +516,7 @@ module.exports = async function handler(request, response) {
 
       let nombre = value.title;
       let fecha = new Date().toISOString();
+      let tags = value.tags;
       let md;
 
       if (existing) {
@@ -490,11 +533,13 @@ module.exports = async function handler(request, response) {
           typeof parsed.fields.fecha === 'string' && parsed.fields.fecha
             ? parsed.fields.fecha
             : fecha;
+        tags = cleanTags([...cleanTags(parsed.fields.etiquetas), ...value.tags]);
         const updated = updateFicha(existing.text, {
           nombre,
           descripcion: value.description,
           autor: value.author,
           lugar: value.location,
+          etiquetas: tags,
           newEnlace,
         });
         if (!updated) throw new Error('No se pudo actualizar la ficha');
@@ -505,6 +550,7 @@ module.exports = async function handler(request, response) {
           descripcion: value.description,
           autor: value.author,
           lugar: value.location,
+          etiquetas: tags,
           slug,
           fecha,
           enlaces: [newEnlace],
@@ -522,6 +568,7 @@ module.exports = async function handler(request, response) {
         description: value.description,
         author: value.author,
         location: value.location,
+        tags,
         createdAt: fecha,
       };
 

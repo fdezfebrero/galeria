@@ -20,6 +20,7 @@ export interface Photo {
   description: string;
   author: string;
   location: string;
+  tags: string[];
   date: string;
   camera: string;
   category: string;

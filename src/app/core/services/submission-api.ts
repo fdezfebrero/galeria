@@ -58,6 +58,7 @@ export class SubmissionApi {
         description: input.description ?? '',
         author: input.author ?? '',
         location: input.location ?? '',
+        tags: input.tags ?? [],
         createdAt: new Date().toISOString(),
       };
       saveLocalItems([item, ...localItems()]);
