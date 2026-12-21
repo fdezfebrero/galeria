@@ -103,6 +103,12 @@
           <span class="meta__v">{{ photo().dimensions }} px</span>
         </span>
       }
+      @if (photo().comments.length > 0) {
+        <span class="meta__row">
+          <span class="meta__k">Comentarios</span>
+          <span class="meta__v">{{ photo().comments.length }}</span>
+        </span>
+      }
     </span>
   </span>
 </a>

@@ -17,6 +17,26 @@
         <span class="bar__cat">{{ item.category }}</span>
         <h2 class="bar__name">{{ item.title }}</h2>
       </div>
+      <button
+        class="bar__comments"
+        type="button"
+        [class.is-active]="commentsOpen()"
+        [attr.aria-expanded]="commentsOpen()"
+        aria-controls="photo-comments"
+        (click)="toggleComments()"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          aria-hidden="true"
+        >
+          <path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z" />
+        </svg>
+        <span class="bar__comments-label">Comentarios</span>
+        <span class="bar__comments-count">{{ item.comments.length }}</span>
+      </button>
     }
 
     @if (hasMultipleMedia()) {
@@ -230,4 +250,83 @@
       </div>
     }
   }
+  <aside
+    class="comments"
+    id="photo-comments"
+    [class.is-open]="commentsOpen() && photo() !== null"
+    aria-label="Comentarios"
+  >
+    @if (photo(); as item) {
+      <header class="comments__head">
+        <h3 class="comments__title">
+          Comentarios
+          <span class="comments__count">{{ comments().length }}</span>
+        </h3>
+        <button
+          class="comments__close"
+          type="button"
+          aria-label="Cerrar comentarios"
+          (click)="commentsOpen.set(false)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="comments__list">
+        @if (comments().length === 0) {
+          <p class="comments__empty">Todavía no hay comentarios. Sé el primero.</p>
+        } @else {
+          @for (comment of comments(); track comment.id) {
+            <article class="comment">
+              <header class="comment__head">
+                <span class="comment__author">{{ comment.author }}</span>
+                <time class="comment__date">{{ comment.createdAt | date: 'd MMM y, H:mm' }}</time>
+              </header>
+              <p class="comment__text">{{ comment.text }}</p>
+            </article>
+          }
+        }
+      </div>
+
+      <form class="comments__form" novalidate (submit)="submitComment($event)">
+        <input
+          class="comments__input"
+          type="text"
+          maxlength="60"
+          autocomplete="off"
+          placeholder="Tu nombre (opcional)"
+          [value]="commentAuthor()"
+          [disabled]="commentSubmitting()"
+          (input)="onCommentAuthor($event)"
+        />
+        <textarea
+          class="comments__input comments__area"
+          rows="3"
+          maxlength="1000"
+          placeholder="Escribe un comentario…"
+          [value]="commentText()"
+          [disabled]="commentSubmitting()"
+          (input)="onCommentText($event)"
+        ></textarea>
+        @if (commentError()) {
+          <p class="comments__error" role="alert">{{ commentError() }}</p>
+        }
+        <button
+          class="comments__submit"
+          type="submit"
+          [disabled]="commentSubmitting() || commentText().trim().length === 0"
+        >
+          {{ commentSubmitting() ? 'Publicando…' : 'Publicar comentario' }}
+        </button>
+      </form>
+    }
+  </aside>
 </div>

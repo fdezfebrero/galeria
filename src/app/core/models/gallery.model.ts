@@ -1,4 +1,4 @@
-import { MediaKind } from './photo.model';
+import { MediaKind, PhotoComment } from './photo.model';
 
 export interface StoredItem {
   id: string;
@@ -9,6 +9,7 @@ export interface StoredItem {
   author: string;
   location: string;
   tags?: string[];
+  comments?: PhotoComment[];
   createdAt: string;
 }
 
@@ -21,6 +22,18 @@ export interface ItemSubmission {
   author?: string;
   location?: string;
   tags?: string[];
+}
+
+export interface CommentSubmission {
+  type: 'comment';
+  ficha: string;
+  author?: string;
+  text: string;
+}
+
+export interface CommentSubmissionResult {
+  comment: PhotoComment;
+  comments: PhotoComment[];
 }
 
 export interface SubmissionsResponse {

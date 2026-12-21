@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Photo, PhotoMedia } from '../../core/models/photo.model';
+import { Photo, PhotoComment, PhotoMedia } from '../../core/models/photo.model';
 import { GalleryStore } from '../../core/services/gallery-store';
 
 @Component({
@@ -24,8 +24,8 @@ import { GalleryStore } from '../../core/services/gallery-store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'onEscape()',
-    '(document:keydown.arrowleft)': 'prev()',
-    '(document:keydown.arrowright)': 'next()',
+    '(document:keydown.arrowleft)': 'prev($event)',
+    '(document:keydown.arrowright)': 'next($event)',
   },
 })
 export class PhotoViewer {
@@ -42,6 +42,13 @@ export class PhotoViewer {
   protected readonly loading = signal(true);
   protected readonly notFound = signal(false);
   protected readonly mediaFailed = signal(false);
+
+  protected readonly commentsOpen = signal(false);
+  protected readonly commentAuthor = signal('');
+  protected readonly commentText = signal('');
+  protected readonly commentSubmitting = signal(false);
+  protected readonly commentError = signal<string | null>(null);
+  protected readonly comments = computed<PhotoComment[]>(() => this.photo()?.comments ?? []);
 
   private readonly strip = viewChild<ElementRef<HTMLElement>>('strip');
   private pointerStart: { x: number; y: number; id: number } | null = null;
@@ -90,6 +97,14 @@ export class PhotoViewer {
       document.body.style.removeProperty('overflow');
     });
 
+    // Reflect store updates (new comments) in the open ficha.
+    effect(() => {
+      const id = this.currentId();
+      if (!id) return;
+      const live = this.photos().find((item) => item.id === id);
+      if (live && live !== this.photo()) this.photo.set(live);
+    });
+
     // Keep the active thumbnail visible in the strip.
     effect(() => {
       this.currentId();
@@ -110,6 +125,8 @@ export class PhotoViewer {
     this.mediaIndex.set(0);
     this.mediaFailed.set(false);
     this.notFound.set(false);
+    this.commentsOpen.set(false);
+    this.commentError.set(null);
     document.body.style.overflow = 'hidden';
 
     const cached = this.photos().find((item) => item.id === id) ?? null;
@@ -143,7 +160,53 @@ export class PhotoViewer {
   }
 
   protected onEscape(): void {
+    if (this.commentsOpen()) {
+      this.commentsOpen.set(false);
+      return;
+    }
     this.close();
+  }
+
+  protected toggleComments(): void {
+    this.commentError.set(null);
+    this.commentsOpen.update((open) => !open);
+  }
+
+  protected onCommentAuthor(event: Event): void {
+    this.commentAuthor.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onCommentText(event: Event): void {
+    this.commentText.set((event.target as HTMLTextAreaElement).value);
+    this.commentError.set(null);
+  }
+
+  protected async submitComment(event: Event): Promise<void> {
+    event.preventDefault();
+    const photo = this.photo();
+    const text = this.commentText().trim();
+    if (!photo || !text || this.commentSubmitting()) return;
+    this.commentSubmitting.set(true);
+    this.commentError.set(null);
+    try {
+      await this.store.addComment(photo.title, this.commentAuthor().trim(), text);
+      this.commentText.set('');
+    } catch (err) {
+      this.commentError.set(
+        err instanceof Error && err.message
+          ? err.message
+          : 'No se pudo publicar el comentario. Inténtalo de nuevo.',
+      );
+    } finally {
+      this.commentSubmitting.set(false);
+    }
+  }
+
+  private isTyping(event?: Event): boolean {
+    const target = event?.target;
+    if (!(target instanceof HTMLElement)) return false;
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
   }
 
   protected close(): void {
@@ -156,7 +219,8 @@ export class PhotoViewer {
     }
   }
 
-  protected prev(): void {
+  protected prev(event?: Event): void {
+    if (this.isTyping(event)) return;
     if (this.hasMultipleMedia()) {
       this.selectMedia((this.mediaIndex() - 1 + this.mediaList().length) % this.mediaList().length);
       return;
@@ -168,7 +232,8 @@ export class PhotoViewer {
     void this.router.navigate(['/foto', target.id], { replaceUrl: true });
   }
 
-  protected next(): void {
+  protected next(event?: Event): void {
+    if (this.isTyping(event)) return;
     if (this.hasMultipleMedia()) {
       this.selectMedia((this.mediaIndex() + 1) % this.mediaList().length);
       return;

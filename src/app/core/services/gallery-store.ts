@@ -74,6 +74,7 @@ export function buildCommunityPhotos(items: StoredItem[]): Photo[] {
     const primary = media[0];
     const color = COMMUNITY_TINTS[(key.charCodeAt(0) || 0) % COMMUNITY_TINTS.length];
     const tags = [...new Set(group.flatMap((item) => item.tags ?? []))];
+    const comments = group.find((item) => (item.comments?.length ?? 0) > 0)?.comments ?? [];
     photos.push({
       id: `ficha-${encodeURIComponent(key)}`,
       kind: primary.kind,
@@ -82,6 +83,7 @@ export function buildCommunityPhotos(items: StoredItem[]): Photo[] {
       author: firstFilled(group, 'author') || 'Comunidad',
       location: firstFilled(group, 'location') || 'Sin ubicación',
       tags,
+      comments,
       date: newest.createdAt,
       camera: 'Enlace externo',
       category: 'Comunidad',
@@ -170,6 +172,21 @@ export class GalleryStore {
     this.items = [result.item, ...this.items];
     this.rebuildPhotos();
     return result.item;
+  }
+
+  async addComment(photoTitle: string, author: string, text: string) {
+    const result = await this.api.submitComment({
+      type: 'comment',
+      ficha: photoTitle,
+      author,
+      text,
+    });
+    const key = normalizeTitle(photoTitle);
+    this.items = this.items.map((item) =>
+      normalizeTitle(item.title) === key ? { ...item, comments: result.comments } : item,
+    );
+    this.rebuildPhotos();
+    return result.comment;
   }
 
   async findPhoto(id: string): Promise<Photo | null> {

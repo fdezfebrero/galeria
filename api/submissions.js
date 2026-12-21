@@ -118,17 +118,23 @@ function parseFichaFile(md) {
   const [, frontmatter, body] = match;
   const fields = {};
   const enlaces = [];
+  const comentarios = [];
   let current = null;
-  let inEnlaces = false;
+  let block = null;
 
   for (const line of frontmatter.split(/\r?\n/)) {
-    if (inEnlaces) {
+    if (block) {
       const dash = line.match(/^\s*-\s+([A-Za-z_]+)\s*:\s*(.*)$/);
       const prop = line.match(/^\s+([A-Za-z_]+)\s*:\s*(.*)$/);
       if (dash) {
-        current = { tipo: '', url: '', titulo: '', poster: '', fuente: '' };
+        if (block === 'enlaces') {
+          current = { tipo: '', url: '', titulo: '', poster: '', fuente: '' };
+          enlaces.push(current);
+        } else {
+          current = { autor: '', texto: '', fecha: '' };
+          comentarios.push(current);
+        }
         current[dash[1]] = parseScalar(dash[2]);
-        enlaces.push(current);
         continue;
       }
       if (prop && current) {
@@ -136,22 +142,24 @@ function parseFichaFile(md) {
         continue;
       }
       if (line.trim() === '') continue;
-      inEnlaces = false;
+      block = null;
       current = null;
     }
     const pair = line.match(/^([A-Za-z_]+)\s*:\s*(.*)$/);
     if (!pair) continue;
-    if (pair[1] === 'enlaces') {
-      inEnlaces = true;
+    if (pair[1] === 'enlaces' || pair[1] === 'comentarios') {
       if (pair[2].trim().startsWith('[')) {
-        inEnlaces = false;
+        if (pair[1] === 'comentarios') fields.comentarios = [];
+        continue;
       }
+      block = pair[1];
+      current = null;
       continue;
     }
     fields[pair[1]] = parseScalar(pair[2]);
   }
 
-  return { fields, enlaces, body: body || '', frontmatter };
+  return { fields, enlaces, comentarios, body: body || '', frontmatter };
 }
 
 function validEnlace(enlace) {
@@ -210,7 +218,55 @@ function linksSection(enlaces) {
   return chunks.join('\n').trimEnd();
 }
 
-function renderFicha({ nombre, descripcion, autor, lugar, etiquetas, slug, fecha, enlaces }) {
+function serializeComentarios(comentarios) {
+  if (comentarios.length === 0) return 'comentarios: []';
+  const lines = ['comentarios:'];
+  for (const comentario of comentarios) {
+    lines.push(`  - autor: ${yaml(comentario.autor)}`);
+    lines.push(`    texto: ${yaml(comentario.texto)}`);
+    lines.push(`    fecha: ${yaml(comentario.fecha)}`);
+  }
+  return lines.join('\n');
+}
+
+function commentsSection(comentarios) {
+  const chunks = ['## Comentarios', ''];
+  if (comentarios.length === 0) {
+    chunks.push('- (sin comentarios todavía)', '');
+  } else {
+    for (const comentario of comentarios) {
+      chunks.push(
+        `- **${comentario.autor || 'Anónimo'}** (${comentario.fecha}): ${comentario.texto}`,
+      );
+    }
+    chunks.push('');
+  }
+  return chunks.join('\n').trimEnd();
+}
+
+function publicComments(slug, comentarios) {
+  return comentarios.map((comentario, index) => ({
+    id: `${slug}--c${index}`,
+    author: cleanText(comentario.autor, 60) || 'Anónimo',
+    text: cleanText(comentario.texto, 1000),
+    createdAt:
+      typeof comentario.fecha === 'string' && comentario.fecha
+        ? comentario.fecha
+        : new Date().toISOString(),
+  }));
+}
+
+function renderFicha({
+  nombre,
+  descripcion,
+  autor,
+  lugar,
+  etiquetas,
+  slug,
+  fecha,
+  enlaces,
+  comentarios = [],
+}) {
   const frontmatter = [
     '---',
     `id: ${yaml(slug)}`,
@@ -224,6 +280,7 @@ function renderFicha({ nombre, descripcion, autor, lugar, etiquetas, slug, fecha
     `fecha: ${yaml(fecha)}`,
     `etiquetas: ${yaml(etiquetas)}`,
     serializeEnlaces(enlaces),
+    serializeComentarios(comentarios),
     '---',
   ].join('\n');
 
@@ -254,6 +311,8 @@ Biografía pendiente de completar.
 
 ${linksSection(enlaces)}
 
+${commentsSection(comentarios)}
+
 ## Fuentes
 
 - (pendiente)
@@ -270,6 +329,24 @@ function replaceEnlaces(frontmatter, enlaces) {
   let end = start + 1;
   while (end < lines.length && (/^\s/.test(lines[end]) || lines[end].trim() === '')) end += 1;
   return [...lines.slice(0, start), ...block, ...lines.slice(end)].join('\n');
+}
+
+function replaceComentarios(frontmatter, comentarios) {
+  const lines = frontmatter.split(/\r?\n/);
+  const start = lines.findIndex((line) => /^comentarios\s*:/.test(line));
+  const block = serializeComentarios(comentarios).split('\n');
+  if (start === -1) return [...lines, ...block].join('\n');
+  let end = start + 1;
+  while (end < lines.length && (/^\s/.test(lines[end]) || lines[end].trim() === '')) end += 1;
+  return [...lines.slice(0, start), ...block, ...lines.slice(end)].join('\n');
+}
+
+function updateFichaComment(md, comentarios) {
+  const parsed = parseFichaFile(md);
+  if (!parsed) return null;
+  const frontmatter = replaceComentarios(parsed.frontmatter, comentarios);
+  const body = replaceSection(parsed.body, '## Comentarios', commentsSection(comentarios));
+  return `---\n${frontmatter}\n---\n\n${body}`.trimEnd().concat('\n');
 }
 
 function replaceSection(body, heading, content) {
@@ -371,6 +448,15 @@ function validate(body) {
   };
 }
 
+function validateComment(body) {
+  const ficha = cleanText(body.ficha || body.title, 120);
+  if (ficha.length < 2) return { error: 'Falta la ficha del comentario.' };
+  const text = cleanText(body.text, 1000);
+  if (!text) return { error: 'El comentario no puede estar vacío.' };
+  const author = cleanText(body.author, 60) || 'Anónimo';
+  return { value: { ficha, author, text } };
+}
+
 function flattenFicha(slug, ficha) {
   const fields = ficha.fields;
   const title = cleanText(fields.nombre, 120) || slug;
@@ -380,6 +466,7 @@ function flattenFicha(slug, ficha) {
     author: cleanText(fields.autor, 80),
     location: cleanText(fields.lugar, 120),
     tags: cleanTags(fields.etiquetas),
+    comments: publicComments(slug, ficha.comentarios || []),
     createdAt:
       typeof fields.fecha === 'string' && fields.fecha ? fields.fecha : new Date().toISOString(),
   };
@@ -395,6 +482,7 @@ function flattenFicha(slug, ficha) {
       author: base.author,
       location: base.location,
       tags: base.tags,
+      comments: base.comments,
       createdAt: base.createdAt,
     }));
 }
@@ -496,6 +584,44 @@ module.exports = async function handler(request, response) {
         return;
       }
 
+      if (body && body.type === 'comment') {
+        const commentCheck = validateComment(body);
+        if (commentCheck.error) {
+          response.statusCode = 400;
+          response.end(JSON.stringify({ error: commentCheck.error }));
+          return;
+        }
+        const commentValue = commentCheck.value;
+        const commentSlug = slugify(commentValue.ficha);
+        const commentPath = `${FICHAS_DIR}/${commentSlug}.md`;
+        const target = await fetchFile(commentPath);
+        if (!target) {
+          response.statusCode = 404;
+          response.end(JSON.stringify({ error: 'No existe la ficha en la que quieres comentar.' }));
+          return;
+        }
+        const parsed = parseFichaFile(target.text);
+        if (!parsed) {
+          response.statusCode = 500;
+          response.end(
+            JSON.stringify({ error: 'La ficha existente no tiene frontmatter válido.' }),
+          );
+          return;
+        }
+        const rawComentarios = [
+          ...(parsed.comentarios || []),
+          { autor: commentValue.author, texto: commentValue.text, fecha: new Date().toISOString() },
+        ];
+        const updated = updateFichaComment(target.text, rawComentarios);
+        if (!updated) throw new Error('No se pudo actualizar la ficha');
+        const nombre = cleanText(parsed.fields.nombre, 120) || commentValue.ficha;
+        await putFile(commentPath, updated, target.sha, `Comentar en ficha: ${nombre}`);
+        const comments = publicComments(commentSlug, rawComentarios);
+        response.statusCode = 201;
+        response.end(JSON.stringify({ comment: comments[comments.length - 1], comments }));
+        return;
+      }
+
       const { error, value } = validate(body);
       if (error) {
         response.statusCode = 400;
@@ -569,6 +695,7 @@ module.exports = async function handler(request, response) {
         author: value.author,
         location: value.location,
         tags,
+        comments: existing ? publicComments(slug, parseFichaFile(md)?.comentarios || []) : [],
         createdAt: fecha,
       };
 

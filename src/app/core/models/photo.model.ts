@@ -13,6 +13,13 @@ export interface PhotoMedia {
   sourceUrl?: string;
 }
 
+export interface PhotoComment {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
 export interface Photo {
   id: string;
   kind: MediaKind;
@@ -21,6 +28,7 @@ export interface Photo {
   author: string;
   location: string;
   tags: string[];
+  comments: PhotoComment[];
   date: string;
   camera: string;
   category: string;
