@@ -25,6 +25,8 @@ const FALLOFF_RADIUS_FACTOR = 1.6;
 const PREFETCH_MARGIN_PX = 900;
 /** Easing time constant (ms) for the scale animation; lower = snappier. */
 const EASE_TAU_MS = 70;
+/** Minimum gap (px) kept between an enlarged card and the viewport edges/header. */
+const EDGE_MARGIN_PX = 10;
 
 export function columnsForWidth(width: number): number {
   const cols = Math.round(width / TARGET_CARD_WIDTH_PX);
@@ -242,16 +244,38 @@ export class GalleryPage {
       if (t <= 0) continue;
 
       const smooth = t * t * (3 - 2 * t);
-      const scale = 1 + MAX_SCALE_BOOST * smooth;
-      this.targets.set(card, scale);
+      const desiredScale = 1 + MAX_SCALE_BOOST * smooth;
 
-      card.style.setProperty('transition', 'none');
+      // Keep the enlarged card inside the viewport (and below the sticky header).
+      const originPxX = Math.min(metrics.cardW, Math.max(0, pointer.x - cardLeft));
+      const originPxY = Math.min(metrics.cardH, Math.max(0, pointer.y - cardTop));
+      const viewportW = document.documentElement.clientWidth;
+      const viewportH = document.documentElement.clientHeight;
+      const header = document.querySelector('.top')?.getBoundingClientRect();
+      const topLimit = Math.max(EDGE_MARGIN_PX, (header?.bottom ?? 0) + EDGE_MARGIN_PX);
+
+      const room = (available: number, moving: number): number =>
+        moving <= 0 ? Infinity : 1 + Math.max(0, available) / moving;
+      const allowedScale = Math.max(
+        1,
+        Math.min(
+          room(cardLeft - EDGE_MARGIN_PX, originPxX),
+          room(viewportW - EDGE_MARGIN_PX - (cardLeft + metrics.cardW), metrics.cardW - originPxX),
+          room(cardTop - topLimit, originPxY),
+          room(viewportH - EDGE_MARGIN_PX - (cardTop + metrics.cardH), metrics.cardH - originPxY),
+        ),
+      );
+      const scale = Math.min(desiredScale, allowedScale);
+      if (scale <= 1.002) continue;
+
+      this.targets.set(card, scale);
       card.style.setProperty('will-change', 'transform');
-      const originX = Math.min(100, Math.max(0, ((pointer.x - cardLeft) / metrics.cardW) * 100));
-      const originY = Math.min(100, Math.max(0, ((pointer.y - cardTop) / metrics.cardH) * 100));
-      card.style.setProperty('transform-origin', `${originX.toFixed(1)}% ${originY.toFixed(1)}%`);
+      card.style.setProperty(
+        '--card-origin',
+        `${((originPxX / metrics.cardW) * 100).toFixed(1)}% ${((originPxY / metrics.cardH) * 100).toFixed(1)}%`,
+      );
       if (!this.currentScales.has(card)) card.style.setProperty('--card-scale', '1');
-      card.style.zIndex = scale > 1.05 ? '2' : '';
+      card.style.zIndex = scale > 1.02 ? '30' : '';
     }
 
     this.startAnimation();
@@ -291,9 +315,8 @@ export class GalleryPage {
 
       if (value === 1) {
         element.style.removeProperty('--card-scale');
-        element.style.removeProperty('transition');
+        element.style.removeProperty('--card-origin');
         element.style.removeProperty('will-change');
-        element.style.removeProperty('transform-origin');
         element.style.zIndex = '';
         this.currentScales.delete(element);
       } else {
@@ -354,10 +377,9 @@ export class GalleryPage {
 
     for (const element of elements) {
       element.style.removeProperty('--card-scale');
-      element.style.removeProperty('transition');
+      element.style.removeProperty('--card-origin');
       element.style.removeProperty('will-change');
-      element.style.removeProperty('transform-origin');
-      element.style.removeProperty('z-index');
+      element.style.zIndex = '';
     }
 
     this.targets.clear();
