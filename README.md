@@ -11,9 +11,10 @@ Galería de fotografías y vídeos hecha con **Angular 22** (standalone, signals
 ## Datos y almacenamiento
 
 - `PhotoSource` (`src/app/core/tokens/photo-source.token.ts`) define la fuente de fotos; en `app.config.ts` se inyecta `EmptyPhotoSource`.
-- `GalleryStore` combina la fuente local con los envíos de la comunidad (`SubmissionApi` → `GET/POST /api/submissions`).
+- `GalleryStore` combina la fuente local con las fichas de `SubmissionApi` → `GET/POST /api/submissions`.
+- En producción cada ficha es un archivo Markdown en `fichas/<slug>.md` del repo GitHub `fdezfebrero/galeria` (rama `main`), usando la plantilla `fichas/_plantilla.md`: frontmatter YAML con datos de la persona y lista `enlaces` (fotos, vídeos, iframes), más secciones de Datos, Biografía, Enlaces y Fuentes.
+- `api/submissions.js` lee todas las fichas (`GET`) y, al añadir un enlace (`POST`), crea la ficha o añade el enlace a la existente con el mismo título (actualiza el `.md` vía API de GitHub). Variables en Vercel: `GITHUB_TOKEN` (Contents read & write), `GITHUB_REPO` (`fdezfebrero/galeria`) y `GITHUB_BRANCH` (`main`).
 - En localhost (`localhost`/`127.0.0.1`) los envíos se guardan en `localStorage` bajo la clave `contraluz:local-submissions`.
-- En producción `api/submissions.js` guarda las tarjetas en Redis (Upstash/KV REST) bajo la lista `contraluz:items` (máximo 1000), usando las variables `KV_REST_API_URL`/`KV_REST_API_TOKEN` o `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`. Si no hay almacén configurado responde `503`.
 - Validación del servidor: URL `http(s)` válida (≤ 2048) o código `<iframe>`/`<video>` con `src` `http(s)` (≤ 4096), `kind` `photo`/`video`/`embed`, título 2–120, descripción ≤ 500, autor ≤ 80, lugar ≤ 120.
 
 ## Desarrollo
