@@ -1,0 +1,226 @@
+<div class="viewer" role="dialog" aria-modal="true" aria-label="Visor de fotografías">
+  <header class="bar">
+    <button class="bar__close" type="button" aria-label="Cerrar visor" (click)="close()">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </button>
+
+    @if (photo(); as item) {
+      <div class="bar__title">
+        <span class="bar__cat">{{ item.category }}</span>
+        <h2 class="bar__name">{{ item.title }}</h2>
+      </div>
+    }
+
+    @if (hasMultipleMedia()) {
+      <span class="bar__count" aria-live="polite">
+        Medio {{ mediaIndex() + 1 }} / {{ mediaList().length }}
+      </span>
+    } @else if (photos().length > 1) {
+      <span class="bar__count" aria-live="polite">{{ position() }} / {{ photos().length }}</span>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="state" role="status">
+      <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <p>Abriendo la fotografía…</p>
+    </div>
+  } @else if (notFound()) {
+    <div class="state" role="status">
+      <p class="state__title">No encontramos esta tarjeta</p>
+      <p class="state__hint">Puede que se haya borrado o que el enlace no exista.</p>
+      <button class="btn" type="button" (click)="close()">Volver a la galería</button>
+    </div>
+  } @else if (photo(); as item) {
+    <div
+      class="stage"
+      (pointerdown)="onPointerDown($event)"
+      (pointerup)="onPointerUp($event)"
+      (click)="onBackdropClick($event)"
+    >
+      @if (hasMultipleMedia() || photos().length > 1) {
+        <button class="nav nav--prev" type="button" aria-label="Anterior" (click)="prev()">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            aria-hidden="true"
+          >
+            <path d="m15 5-7 7 7 7" />
+          </svg>
+        </button>
+      }
+
+      <figure class="frame" (click)="$event.stopPropagation()">
+        @if (media(); as m) {
+          @if (mediaFailed()) {
+            <div class="frame__fallback" [style.--tint]="item.color">
+              @if (m.kind === 'video') {
+                <div class="frame__error">
+                  <p class="frame__error-title">No se pudo reproducir este vídeo</p>
+                  <p class="frame__error-hint">
+                    El servidor de origen puede bloquear la reproducción fuera de su web o el enlace
+                    ha caducado.
+                  </p>
+                  <a
+                    class="caption__link"
+                    [href]="m.sourceUrl || m.videoUrl || m.fullUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Abrir vídeo original ↗
+                  </a>
+                </div>
+              } @else if (m.kind === 'embed') {
+                <div class="frame__error">
+                  <p class="frame__error-title">No se pudo mostrar este iframe</p>
+                  <p class="frame__error-hint">
+                    El sitio de origen puede impedir que se muestre incrustado o el enlace ha
+                    caducado.
+                  </p>
+                  <a
+                    class="caption__link"
+                    [href]="m.sourceUrl || m.embedUrl || m.fullUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Abrir original ↗
+                  </a>
+                </div>
+              } @else {
+                <span>{{ item.title }}</span>
+              }
+            </div>
+          } @else if (embedUrl(); as embed) {
+            <div class="frame__embed">
+              <iframe
+                [src]="embed"
+                [title]="item.title"
+                loading="eager"
+                allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                allowfullscreen
+                referrerpolicy="no-referrer"
+              ></iframe>
+            </div>
+          } @else {
+            <img
+              class="frame__media"
+              [src]="m.fullUrl"
+              [alt]="item.title + ' — ' + item.author"
+              decoding="async"
+              referrerpolicy="no-referrer"
+              (error)="onMediaError()"
+            />
+          }
+
+          <figcaption class="caption">
+            <div class="caption__main">
+              <p class="caption__by">
+                {{ item.author }}
+                @if (item.location) {
+                  <span class="caption__sep">·</span> {{ item.location }}
+                }
+              </p>
+              @if (item.description) {
+                <p class="caption__desc">{{ item.description }}</p>
+              }
+            </div>
+            <div class="caption__meta">
+              @if (m.kind === 'video') {
+                <span class="caption__pill caption__pill--video">
+                  Vídeo{{ m.durationLabel ? ' · ' + m.durationLabel : '' }}
+                </span>
+              } @else if (m.kind === 'embed') {
+                <span class="caption__pill caption__pill--embed">Iframe</span>
+              }
+              @if (hasMultipleMedia()) {
+                <span class="caption__pill">
+                  {{ mediaIndex() + 1 }} de {{ mediaList().length }}
+                </span>
+              }
+              <span class="caption__pill">{{ item.date | date: 'd MMM y' }}</span>
+              @if (m.dimensions) {
+                <span class="caption__pill">{{ m.dimensions }} px</span>
+              }
+              @if (m.sourceUrl) {
+                <a
+                  class="caption__link"
+                  [href]="m.sourceUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Ver original ↗
+                </a>
+              }
+            </div>
+          </figcaption>
+        }
+      </figure>
+
+      @if (hasMultipleMedia() || photos().length > 1) {
+        <button class="nav nav--next" type="button" aria-label="Siguiente" (click)="next()">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            aria-hidden="true"
+          >
+            <path d="m9 5 7 7-7 7" />
+          </svg>
+        </button>
+      }
+    </div>
+
+    @if (hasMultipleMedia()) {
+      <div class="strip" #strip aria-label="Medios de esta ficha">
+        @for (m of mediaList(); track m.id; let i = $index) {
+          <button
+            class="thumb"
+            type="button"
+            [class.is-active]="i === mediaIndex()"
+            [attr.aria-current]="i === mediaIndex() ? 'true' : null"
+            [attr.aria-label]="
+              'Medio ' +
+              (i + 1) +
+              (m.kind === 'video' ? ' (vídeo)' : m.kind === 'embed' ? ' (iframe)' : ' (foto)')
+            "
+            (click)="selectMedia(i)"
+          >
+            <img [src]="m.thumbUrl" alt="" loading="lazy" decoding="async" />
+            @if (m.kind === 'video' || m.kind === 'embed') {
+              <span class="thumb__play" aria-hidden="true"></span>
+            }
+          </button>
+        }
+      </div>
+    } @else if (photos().length > 1) {
+      <div class="strip" #strip aria-label="Miniaturas">
+        @for (thumb of photos(); track thumb.id) {
+          <button
+            class="thumb"
+            type="button"
+            [class.is-active]="thumb.id === item.id"
+            [attr.aria-current]="thumb.id === item.id ? 'true' : null"
+            [attr.aria-label]="thumb.title"
+            (click)="select(thumb)"
+          >
+            <img [src]="thumb.thumbUrl" alt="" loading="lazy" decoding="async" />
+            @if (thumb.kind === 'video' || thumb.kind === 'embed') {
+              <span class="thumb__play" aria-hidden="true"></span>
+            }
+          </button>
+        }
+      </div>
+    }
+  }
+</div>

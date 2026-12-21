@@ -1,0 +1,122 @@
+<header class="top">
+  <span class="brand">Contraluz<i class="brand__dot">.</i></span>
+
+  <div class="tools">
+    <label class="search">
+      <svg
+        class="search__icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input
+        class="search__input"
+        type="search"
+        [placeholder]="compact() ? 'Buscar…' : 'Buscar fotografía, autor, lugar…'"
+        aria-label="Buscar en la galería"
+        autocomplete="off"
+        [value]="query()"
+        (input)="onQueryInput($event)"
+      />
+      @if (hasQuery()) {
+        <button
+          class="search__clear"
+          type="button"
+          aria-label="Borrar búsqueda"
+          (click)="clearQuery()"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      }
+    </label>
+
+    <button
+      class="add"
+      type="button"
+      aria-label="Añadir una nueva tarjeta a la galería"
+      (click)="openAddDialog()"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        aria-hidden="true"
+      >
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      <span class="add__text">Añadir enlace</span>
+    </button>
+  </div>
+</header>
+
+<main
+  #grid
+  class="gallery"
+  aria-label="Galería de fotografías y vídeos"
+  [style.--cols]="columns()"
+  (pointerenter)="onPointerEnter($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerleave)="onPointerLeave($event)"
+>
+  @for (photo of visiblePhotos(); track photo.id) {
+    <app-photo-card [photo]="photo" />
+  }
+</main>
+
+@if (hasQuery() && visiblePhotos().length === 0 && store.photos().length > 0) {
+  <div class="empty" role="status">
+    <p class="empty__text">Ninguna fotografía coincide con «{{ query().trim() }}».</p>
+    <button class="empty__btn" type="button" (click)="clearQuery()">Borrar búsqueda</button>
+  </div>
+} @else if (
+  !hasQuery() && store.photos().length === 0 && store.communityLoaded() && !store.loading()
+) {
+  <div class="empty empty--gallery" role="status">
+    <p class="empty__eyebrow">Galería vacía</p>
+    <p class="empty__text">Todavía no hay ninguna tarjeta. Añade un enlace para empezar.</p>
+    <button class="empty__btn" type="button" (click)="openAddDialog()">Añadir enlace</button>
+  </div>
+}
+
+<div #sentinel class="sentinel" aria-hidden="true"></div>
+
+@if (store.error(); as error) {
+  <div class="status" role="status" aria-live="polite">
+    <p class="status__text">{{ error }}</p>
+    <button class="status__retry" type="button" (click)="retry()">Volver a intentarlo</button>
+  </div>
+} @else if (store.loading() || (!store.communityLoaded() && store.photos().length === 0)) {
+  <div
+    class="status"
+    [class.status--initial]="store.photos().length === 0"
+    role="status"
+    aria-live="polite"
+  >
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="status__text">Revelando fotografías…</span>
+  </div>
+}
+
+<footer class="foot">
+  <span class="foot__logo">Contraluz<i>.</i></span>
+</footer>
+
+@if (dialogOpen()) {
+  <app-add-media-dialog (closed)="closeAddDialog()" (added)="onAdded()" />
+}
+
+<router-outlet />

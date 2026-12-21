@@ -1,0 +1,175 @@
+<div class="backdrop" (click)="onBackdropClick($event)">
+  <div
+    class="dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="add-media-heading"
+    (click)="$event.stopPropagation()"
+  >
+    <header class="dialog__head">
+      <div>
+        <p class="eyebrow">Nueva tarjeta</p>
+        <h2 class="dialog__title" id="add-media-heading">
+          @if (success() === 'added') {
+            {{ attachedTo() ? 'Añadido a la ficha' : 'Tarjeta añadida' }}
+          } @else {
+            Añadir enlace
+          }
+        </h2>
+      </div>
+      <button class="icon-btn" type="button" aria-label="Cerrar" (click)="close()">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          aria-hidden="true"
+        >
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </header>
+
+    @if (success() === 'added') {
+      <div class="done" role="status">
+        <p class="done__text">
+          @if (attachedTo(); as ficha) {
+            Se añadió a la ficha «{{ ficha }}» y aparece al principio de la galería.
+          } @else {
+            Ya aparece al principio de la galería. Puedes añadir otra si quieres.
+          }
+        </p>
+        <div class="actions">
+          <button class="btn btn--ghost" type="button" (click)="addAnother()">
+            Añadir otra tarjeta
+          </button>
+          <button class="btn btn--primary" type="button" (click)="finish()">Ver la galería</button>
+        </div>
+      </div>
+    } @else {
+      <form class="form" novalidate (submit)="submit($event)">
+        <label class="field">
+          <span class="field__label">Enlace o código embed <em>*</em></span>
+          <input
+            class="input"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="https://… o código <iframe> / <video>"
+            autofocus
+            [value]="url()"
+            [attr.aria-invalid]="urlError() ? 'true' : null"
+            aria-describedby="url-hint"
+            (input)="onInput('url', $event)"
+            (blur)="urlTouched.set(true)"
+          />
+          @if (urlError()) {
+            <span class="field__error" id="url-hint">{{ urlError() }}</span>
+          } @else if (effectiveMedia(); as media) {
+            <span class="field__hint" id="url-hint">
+              Detectado: {{ media.providerLabel }} ({{
+                media.kind === 'video' ? 'vídeo' : media.kind === 'embed' ? 'iframe' : 'foto'
+              }})
+            </span>
+          } @else {
+            <span class="field__hint" id="url-hint">
+              Enlace a imagen o vídeo, YouTube / Vimeo, o código <code>&lt;iframe&gt;</code> /
+              <code>&lt;video&gt;</code>.
+            </span>
+          }
+        </label>
+
+        <div class="row">
+          <label class="field">
+            <span class="field__label">Tipo</span>
+            <select class="input" [value]="kindChoice()" (change)="onKindChange($event)">
+              <option value="auto">Automático</option>
+              <option value="photo">Foto</option>
+              <option value="video">Vídeo</option>
+              <option value="embed">Iframe</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Título <em>*</em></span>
+            <input
+              class="input"
+              type="text"
+              maxlength="120"
+              autocomplete="off"
+              placeholder="¿Qué se ve en la imagen?"
+              [value]="title()"
+              [attr.aria-invalid]="titleError() ? 'true' : null"
+              (input)="onInput('title', $event)"
+            />
+            @if (titleError()) {
+              <span class="field__error">{{ titleError() }}</span>
+            } @else if (existingFicha(); as ficha) {
+              <span class="field__hint">
+                Se añadirá a la ficha existente «{{ ficha.title }}» ({{ ficha.media.length }}
+                {{ ficha.media.length === 1 ? 'medio' : 'medios' }}).
+              </span>
+            }
+          </label>
+        </div>
+
+        <div class="row">
+          <label class="field">
+            <span class="field__label">Autor o fuente</span>
+            <input
+              class="input"
+              type="text"
+              maxlength="80"
+              autocomplete="off"
+              placeholder="Opcional"
+              [value]="author()"
+              (input)="onInput('author', $event)"
+            />
+          </label>
+
+          <label class="field">
+            <span class="field__label">Lugar</span>
+            <input
+              class="input"
+              type="text"
+              maxlength="120"
+              autocomplete="off"
+              placeholder="Opcional"
+              [value]="location()"
+              (input)="onInput('location', $event)"
+            />
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="field__label">
+            Descripción
+            <span class="field__count">{{ description().length }}/500</span>
+          </span>
+          <textarea
+            class="input input--area"
+            rows="3"
+            maxlength="500"
+            placeholder="Cuenta algo sobre la imagen (opcional)"
+            [value]="description()"
+            (input)="onInput('description', $event)"
+          ></textarea>
+        </label>
+
+        @if (error()) {
+          <p class="form__error" role="alert">{{ error() }}</p>
+        }
+
+        <div class="actions">
+          <button class="btn btn--ghost" type="button" [disabled]="submitting()" (click)="close()">
+            Cancelar
+          </button>
+          <button class="btn btn--primary" type="submit" [disabled]="!canSubmit()">
+            {{ submitting() ? 'Añadiendo…' : 'Añadir tarjeta' }}
+          </button>
+        </div>
+      </form>
+    }
+  </div>
+</div>

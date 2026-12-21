@@ -1,0 +1,100 @@
+<a
+  class="card"
+  [routerLink]="['/foto', photo().id]"
+  [attr.aria-label]="
+    (isPlayable() ? 'Reproducir «' : 'Abrir «') +
+    photo().title +
+    '», de ' +
+    photo().author +
+    ', en el visor'
+  "
+>
+  <span class="face photo" [style.--tint]="photo().color">
+    @if (hasFailed()) {
+      <span class="photo__fallback" aria-hidden="true">{{ photo().title.slice(0, 1) }}</span>
+    } @else {
+      <img
+        class="photo__img"
+        [class.is-loaded]="isLoaded()"
+        [src]="photo().cardUrl"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        (load)="markLoaded()"
+        (error)="markFailed()"
+      />
+    }
+    <span class="photo__shade" aria-hidden="true"></span>
+    <span class="tag">{{ photo().category }}</span>
+    <span class="badges">
+      @if (isVideo()) {
+        <span class="video-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+          <span>{{ photo().durationLabel }}</span>
+        </span>
+      } @else if (isEmbed()) {
+        <span class="embed-badge" aria-hidden="true">Iframe</span>
+      }
+      @if (photo().media.length > 1) {
+        <span class="media-badge">{{ photo().media.length }} medios</span>
+      }
+    </span>
+    <span class="mini" aria-hidden="true">
+      @if (isVideo()) {
+        <span class="mini__kind">
+          Vídeo{{ photo().durationLabel ? ' · ' + photo().durationLabel : '' }}
+        </span>
+      } @else if (isEmbed()) {
+        <span class="mini__kind">Iframe</span>
+      }
+      <span class="mini__title">{{ photo().title }}</span>
+      <span class="mini__by">{{ photo().author }}</span>
+    </span>
+  </span>
+
+  <span class="face info" aria-hidden="true">
+    <span class="info__head">
+      <span class="info__thumb" [style.--tint]="photo().color">
+        @if (hasFailed()) {
+          <span class="info__thumb-fallback"></span>
+        } @else {
+          <img [src]="photo().thumbUrl" alt="" loading="lazy" decoding="async" />
+        }
+      </span>
+      <span class="info__heading">
+        <span class="info__cat">{{ photo().category }}</span>
+        <span class="info__title">{{ photo().title }}</span>
+        <span class="info__author">por {{ photo().author }}</span>
+      </span>
+    </span>
+
+    <span class="info__desc">{{ photo().description }}</span>
+
+    <span class="info__meta">
+      <span class="meta__row">
+        <span class="meta__k">Lugar</span>
+        <span class="meta__v">{{ photo().location }}</span>
+      </span>
+      <span class="meta__row">
+        <span class="meta__k">Fecha</span>
+        <span class="meta__v">{{ photo().date | date: 'd MMM y' }}</span>
+      </span>
+      <span class="meta__row">
+        <span class="meta__k">Cámara</span>
+        <span class="meta__v">{{ photo().camera }}</span>
+      </span>
+      @if (photo().durationLabel) {
+        <span class="meta__row">
+          <span class="meta__k">Duración</span>
+          <span class="meta__v">{{ photo().durationLabel }}</span>
+        </span>
+      }
+      @if (photo().dimensions) {
+        <span class="meta__row">
+          <span class="meta__k">Formato</span>
+          <span class="meta__v">{{ photo().dimensions }} px</span>
+        </span>
+      }
+    </span>
+  </span>
+</a>
